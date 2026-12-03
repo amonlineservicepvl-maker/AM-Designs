@@ -106,6 +106,58 @@ function mapPhoneAuthError(error: unknown): string {
   return 'Could not send or verify OTP right now. Please try again or use Quick Mobile Login below.';
 }
 
+function mapGoogleAuthError(error: unknown): {
+  message: string;
+  needsNewTab: boolean;
+} {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: string }).code)
+      : '';
+
+  if (code.includes('popup-blocked')) {
+    return {
+      message:
+        'Google Sign-In popup was blocked by your browser or embedded preview. Allow popups or tap "Open in New Tab" below and sign in.',
+      needsNewTab: true,
+    };
+  }
+  if (code.includes('cancelled-popup-request')) {
+    return {
+      message:
+        'A Google Sign-In window is already open or was cancelled. Please close extra popups and try once more.',
+      needsNewTab: false,
+    };
+  }
+  if (code.includes('unauthorized-domain')) {
+    return {
+      message:
+        'This domain is not listed under Firebase Console -> Authentication -> Settings -> Authorized domains.',
+      needsNewTab: false,
+    };
+  }
+  if (code.includes('operation-not-allowed')) {
+    return {
+      message:
+        'Google Sign-In is disabled in Firebase Console -> Authentication -> Sign-in method. Please enable Google and click Save.',
+      needsNewTab: false,
+    };
+  }
+  if (code.includes('network-request-failed')) {
+    return {
+      message:
+        'Network error during Google Sign-In. Please check your internet connection and try again.',
+      needsNewTab: false,
+    };
+  }
+  return {
+    message: code
+      ? `Google sign-in could not be completed (${code}). Try opening in a new tab if popups are restricted.`
+      : 'Google sign-in could not be completed. Try opening in a new tab if popups are restricted.',
+    needsNewTab: true,
+  };
+}
+
 interface ShopAuthContextValue {
   user: User | null;
   authReady: boolean;
@@ -121,6 +173,7 @@ interface ShopAuthContextValue {
   verifyingOtp: boolean;
   otpPhonePending: string | null;
   phoneOtpNeedsSetup: boolean;
+  googleSignInNeedsNewTab: boolean;
   authError: string | null;
   loginModalOpen: boolean;
   loginModalTab: LoginTab;
@@ -159,6 +212,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
   const [otpConfirmation, setOtpConfirmation] = useState<ConfirmationResult | null>(null);
   const [otpPhonePending, setOtpPhonePending] = useState<string | null>(null);
   const [phoneOtpNeedsSetup, setPhoneOtpNeedsSetup] = useState(false);
+  const [googleSignInNeedsNewTab, setGoogleSignInNeedsNewTab] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [loginModalOpen, setLoginModalOpen] = useState(false);
   const [loginModalTab, setLoginModalTab] = useState<LoginTab>('customer');
@@ -213,6 +267,8 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
 
   const openLoginModal = (tab: LoginTab = 'customer') => {
     setAuthError(null);
+    setPhoneOtpNeedsSetup(false);
+    setGoogleSignInNeedsNewTab(false);
     setLoginModalTab(tab);
     setLoginModalOpen(true);
   };
@@ -220,6 +276,8 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
   const closeLoginModal = () => {
     setLoginModalOpen(false);
     setAuthError(null);
+    setPhoneOtpNeedsSetup(false);
+    setGoogleSignInNeedsNewTab(false);
   };
 
   const resetCustomerOtpFlow = () => {
@@ -336,6 +394,8 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async (intent: LoginTab) => {
     setSigningIn(true);
     setAuthError(null);
+    setPhoneOtpNeedsSetup(false);
+    setGoogleSignInNeedsNewTab(false);
     try {
       const credential = await signInWithPopup(auth, googleProvider);
       const signedInUser = credential.user;
@@ -365,10 +425,14 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
         }, 150);
       }
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : 'Unable to complete sign-in.';
-      if (!message.includes('popup-closed-by-user')) {
-        setAuthError('Google sign-in could not be completed. Please try again.');
+      const code =
+        typeof error === 'object' && error !== null && 'code' in error
+          ? String((error as { code?: string }).code)
+          : '';
+      if (!code.includes('popup-closed-by-user')) {
+        const mapped = mapGoogleAuthError(error);
+        setAuthError(mapped.message);
+        setGoogleSignInNeedsNewTab(mapped.needsNewTab);
       }
     } finally {
       setSigningIn(false);
@@ -411,6 +475,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
       verifyingOtp,
       otpPhonePending,
       phoneOtpNeedsSetup,
+      googleSignInNeedsNewTab,
       authError,
       loginModalOpen,
       loginModalTab,
@@ -420,6 +485,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
       clearAuthError: () => {
         setAuthError(null);
         setPhoneOtpNeedsSetup(false);
+        setGoogleSignInNeedsNewTab(false);
       },
       signInWithGoogle,
       sendCustomerPhoneOtp,
@@ -443,6 +509,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
       verifyingOtp,
       otpPhonePending,
       phoneOtpNeedsSetup,
+      googleSignInNeedsNewTab,
       authError,
       loginModalOpen,
       loginModalTab,

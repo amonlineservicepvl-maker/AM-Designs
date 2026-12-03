@@ -41,6 +41,7 @@ export function LoginModal() {
     verifyingOtp,
     otpPhonePending,
     phoneOtpNeedsSetup,
+    googleSignInNeedsNewTab,
     authError,
     clearAuthError,
     signInWithGoogle,
@@ -325,6 +326,24 @@ export function LoginModal() {
                       under <strong>Authentication → Settings → Authorized domains</strong>.
                     </p>
                   )}
+                </div>
+              )}
+
+              {googleSignInNeedsNewTab && typeof window !== 'undefined' && (
+                <div className="rounded-md border border-amber-200/80 bg-white/80 p-2.5 text-[11px] leading-relaxed text-slate-700">
+                  <p>
+                    If Google Sign-In popup is blocked inside this preview frame, open the
+                    app directly in a browser tab and sign in there:
+                  </p>
+                  <a
+                    href={window.location.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-800"
+                  >
+                    <span>Open App in New Tab</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </a>
                 </div>
               )}
             </div>
